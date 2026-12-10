@@ -199,7 +199,7 @@ public final class DragonReignCommand implements TabExecutor {
                     sender.sendMessage(Msg.prefixed(config.getPrefix(), "<red>Players only.</red>"));
                     return true;
                 }
-                GuideBook.give(player);
+                GuideBook.give(player, plugin.victors().mode());
                 player.sendMessage(Msg.prefixed(config.getPrefix(), "<green>The Dragon Egg guide is in your inventory.</green>"));
             }
             case "rewards", "reward" -> {
@@ -287,6 +287,13 @@ public final class DragonReignCommand implements TabExecutor {
                     + Msg.escape(args[2]) + ".</red>"));
             return;
         }
+        if (args[1].equalsIgnoreCase("grant") && plugin.victors().mode().followsEgg()) {
+            sender.sendMessage(Msg.prefixed(config.getPrefix(),
+                    "<red>Right now the Dragonlord is whoever holds the egg, so it can't be given out."
+                            + " Use <white>/giveegg</white> to hand over the egg, or change"
+                            + " <white>victor.mode</white> to <white>earned</white>.</red>"));
+            return;
+        }
         if (args[1].equalsIgnoreCase("grant")) {
             plugin.victors().adminGrant(sender, target.getUniqueId());
             sender.sendMessage(Msg.prefixed(config.getPrefix(),
@@ -294,7 +301,9 @@ public final class DragonReignCommand implements TabExecutor {
         } else {
             plugin.victors().adminRevoke(sender, target.getUniqueId());
             sender.sendMessage(Msg.prefixed(config.getPrefix(),
-                    "<green>Revoked Dragonlord from <white>" + Msg.escape(args[2]) + "</white>.</green>"));
+                    "<green>Revoked Dragonlord from <white>" + Msg.escape(args[2]) + "</white>"
+                            + (plugin.victors().mode().followsEgg()
+                                    ? " until the egg goes to someone else" : "") + ".</green>"));
         }
         plugin.saveAsync();
     }
@@ -328,9 +337,14 @@ public final class DragonReignCommand implements TabExecutor {
                     + "waiting to be claimed.</gray>"));
         } else {
             boolean lord = plugin.victors().isVictor(owner);
+            boolean follows = plugin.victors().mode().followsEgg();
             sender.sendMessage(Msg.mm("<gray>The egg belongs to <white>" + Players.name(owner) + "</white>"
-                    + (lord ? " <dark_purple>— a Dragonlord</dark_purple>" : "") + ".</gray>"));
-            if (!lord) {
+                    + (lord ? (follows ? " <dark_purple>— the Dragonlord</dark_purple>"
+                            : " <dark_purple>— a Dragonlord</dark_purple>") : "") + ".</gray>"));
+            if (follows) {
+                sender.sendMessage(Msg.mm("<gray>Whoever holds the egg is the Dragonlord."
+                        + " Take it and the title is yours.</gray>"));
+            } else if (!lord) {
                 // Public on purpose: knowing the keeper is a day off the crown is exactly the
                 // kind of thing that should send people looking for them.
                 sender.sendMessage(Msg.mm("<gray>They become a Dragonlord if they still hold it in <white>"
@@ -382,7 +396,13 @@ public final class DragonReignCommand implements TabExecutor {
                 + "</white><gray>, staleness: <white>"
                 + com.smp.dragonreign.util.Times.human(plugin.stalenessRemainingMillis()) + "</white></gray>"));
         String tenure;
-        if (owner == null) {
+        if (plugin.victors().mode().followsEgg()) {
+            UUID lord = plugin.victors().liveLord();
+            sender.sendMessage(Msg.mm("<gray>Dragonlord: <white>follows the egg</white> <gray>(mode "
+                    + plugin.victors().mode().name().toLowerCase(java.util.Locale.ROOT)
+                    + "), now: <white>" + (lord == null ? "nobody" : Players.name(lord)) + "</white></gray>"));
+            tenure = null;
+        } else if (owner == null) {
             tenure = "no keeper";
         } else if (plugin.victors().isVictor(owner)) {
             tenure = "already a Dragonlord";
@@ -390,8 +410,10 @@ public final class DragonReignCommand implements TabExecutor {
             tenure = "earned in <white>" + com.smp.dragonreign.util.Times.human(
                     plugin.victors().tenureRemaining(plugin.store().getOwnedSince())) + "</white>";
         }
-        sender.sendMessage(Msg.mm("<gray>Dragonlord tenure: <white>" + c.getVictorThresholdHours()
-                + "h</white><gray>, " + tenure + "</gray>"));
+        if (tenure != null) {
+            sender.sendMessage(Msg.mm("<gray>Dragonlord tenure: <white>" + c.getVictorThresholdHours()
+                    + "h</white><gray>, " + tenure + "</gray>"));
+        }
         sender.sendMessage(Msg.mm("<gray>Last activity: <white>" + STAMP.format(
                 java.time.Instant.ofEpochMilli(plugin.store().getLastActivity())) + "</white></gray>"));
         String strict;

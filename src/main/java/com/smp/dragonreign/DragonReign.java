@@ -90,6 +90,7 @@ public final class DragonReign extends JavaPlugin {
     private BukkitTask holdTimeTask;
     private BukkitTask voidTask;
     private BukkitTask eggEffectTask;
+    private BukkitTask liveLordTask;
     private com.smp.dragonreign.effects.EggEffectService eggEffects;
     private com.smp.dragonreign.gui.EffectsGui effectsGui;
 
@@ -280,10 +281,16 @@ public final class DragonReign extends JavaPlugin {
 
         long voidPeriod = config.getVoidCheckTicks();
         voidTask = Scheduling.timer(this, voidGuardian::tick, voidPeriod, voidPeriod);
+
+        // Holder-mode Dragonlord follows the egg. Half a second keeps the title in step with
+        // a place or pickup without anyone noticing a lag; the check is one player's inventory.
+        victors.applyMode();
+        liveLordTask = Scheduling.timer(this, victors::refreshLiveLord, 10L, 10L);
     }
 
     private void stopTasks() {
         if (eggEffectTask != null) { eggEffectTask.cancel(); eggEffectTask = null; }
+        if (liveLordTask != null) { liveLordTask.cancel(); liveLordTask = null; }
         if (eggEffects != null) eggEffects.shutdown();
         if (inactivityTask != null) {
             inactivityTask.cancel();

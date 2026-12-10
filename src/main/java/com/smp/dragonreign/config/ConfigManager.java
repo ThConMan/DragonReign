@@ -578,6 +578,16 @@ public final class ConfigManager {
         return Math.max(1, cfg().getInt("victor.threshold-hours", 168));
     }
 
+    /** Who gets Dragonlord: whoever holds the egg (default), its keeper, or a permanent earn. */
+    public com.smp.dragonreign.victor.VictorMode getVictorMode() {
+        return com.smp.dragonreign.victor.VictorMode.parse(cfg().getString("victor.mode", "holding"));
+    }
+
+    public void setVictorMode(com.smp.dragonreign.victor.VictorMode mode) {
+        cfg().set("victor.mode", mode.name().toLowerCase(java.util.Locale.ROOT));
+        save();
+    }
+
     public String getVictorTitle() {
         return cfg().getString("victor.title", "&6Dragonlord");
     }
@@ -732,6 +742,11 @@ public final class ConfigManager {
 
     public boolean isVictorLuckPermsMeta() {
         return cfg().getBoolean("victor.luckperms-meta", false);
+    }
+
+    public String getVictorHolderMessage() {
+        return cfg().getString("messages.victor-holder",
+                "<gold>You hold the Dragon Egg, so you are the Dragonlord. The title stays with the egg.</gold>");
     }
 
     public String getVictorEarnedMessage() {

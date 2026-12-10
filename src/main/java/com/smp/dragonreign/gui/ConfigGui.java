@@ -46,6 +46,7 @@ public final class ConfigGui {
     private static final int SLOT_VICTOR_TITLE = 32;
     private static final int SLOT_STALENESS = 33;
     private static final int SLOT_EGG_EFFECTS = 34;
+    private static final int SLOT_VICTOR_MODE = 35;
 
     private final DragonReign plugin;
 
@@ -120,6 +121,20 @@ public final class ConfigGui {
 
         inv.setItem(SLOT_VICTOR_TITLE, toggle(c.isVictorTitleEnabled(), "Dragonlord Title",
                 "Master switch for the Dragonlord chat/tab title"));
+
+        com.smp.dragonreign.victor.VictorMode lordMode = c.getVictorMode();
+        String modeLine = switch (lordMode) {
+            case HOLDING -> "Only the player carrying the egg";
+            case KEEPER -> "The egg's owner, carried or placed";
+            case EARNED -> "Anyone who kept it " + c.getVictorThresholdHours() + "h in a row (forever)";
+        };
+        inv.setItem(SLOT_VICTOR_MODE, Items.of(Material.DRAGON_HEAD,
+                Msg.mm("<light_purple>Who Is Dragonlord: <white>"
+                        + lordMode.name().toLowerCase(java.util.Locale.ROOT) + "</white></light_purple>"),
+                List.of(
+                        Msg.mm("<gray>" + modeLine + "</gray>"),
+                        Msg.mm("<gray>Click to switch</gray>"),
+                        Msg.mm("<dark_gray>holding, then keeper, then earned</dark_gray>"))));
 
         int staleness = c.getStalenessDaysRaw();
         inv.setItem(SLOT_STALENESS, Items.of(Material.COBWEB,
@@ -221,6 +236,10 @@ public final class ConfigGui {
             case SLOT_AFK -> c.setAfkEnabled(!c.isAfkEnabled());
             case SLOT_VICTOR_AURA -> c.setVictorParticleEnabled(!c.isVictorParticleEnabled());
             case SLOT_VICTOR_TITLE -> c.setVictorTitleEnabled(!c.isVictorTitleEnabled());
+            case SLOT_VICTOR_MODE -> {
+                c.setVictorMode(c.getVictorMode().next());
+                plugin.victors().applyMode();
+            }
             case SLOT_DAYS -> {
                 int delta = click.isShiftClick() ? 7 : 1;
                 if (click.isRightClick()) {
