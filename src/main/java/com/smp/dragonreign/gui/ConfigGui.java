@@ -45,6 +45,7 @@ public final class ConfigGui {
     private static final int SLOT_CLOSE = 31;    // close the menu
     private static final int SLOT_VICTOR_TITLE = 32;
     private static final int SLOT_STALENESS = 33;
+    private static final int SLOT_EGG_EFFECTS = 34;
 
     private final DragonReign plugin;
 
@@ -148,6 +149,10 @@ public final class ConfigGui {
                 List.of(Msg.mm("<gray>Close this menu</gray>"))));
 
         renderTeleport(inv);
+        inv.setItem(SLOT_EGG_EFFECTS, Items.of(Material.DRAGON_BREATH,
+                Msg.mm("<light_purple>Egg Effect Shop</light_purple>"),
+                List.of(Msg.mm("<gray>Set effect prices, levels, and availability.</gray>"),
+                        Msg.mm("<yellow>Click to open</yellow>"))));
         fillEmpty(inv);
     }
 
@@ -196,6 +201,13 @@ public final class ConfigGui {
     public void handleClick(Player player, Inventory inv, int slot, ClickType click) {
         ConfigManager c = plugin.config();
         switch (slot) {
+            case SLOT_EGG_EFFECTS -> {
+                if (!player.hasPermission(Perms.GUI)) return;
+                Scheduling.later(plugin, () -> {
+                    if (player.isOnline()) plugin.effectsGui().openAdmin(player);
+                }, 1L);
+                return;
+            }
             case SLOT_CONTAINERS -> c.setNoContainers(!c.isNoContainers());
             case SLOT_DROP -> c.setNoDrop(!c.isNoDrop());
             case SLOT_SWEEP -> c.setEnderSweepEnabled(!c.isEnderSweepEnabled());

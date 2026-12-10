@@ -97,14 +97,55 @@ conceptual single egg and is saved in `data.yml`.
     CustomNameplates, chat-format plugins) can show it. Players toggle their own cosmetics;
     admins grant or revoke Dragonlord status.
 
-Players with `dragonreign.bypass` ignore all protections.
+Players with `dragonreign.bypass` bypass the vanilla container/drop protections.
+AxAuctions still rejects egg sales; effect purchases still require payment and carrying the tracked egg.
 
 ---
+
+## Egg effects and normal gameplay (1.6.1)
+
+**Carrying the egg does not block commands, menus, or trading other items.** Keep it
+in your inventory while playing; there is no need to place it to use the auction house,
+a shop or a vault menu. Normal AFK and reward conditions still apply. The obsolete
+`external-storage.blocked-commands` setting is ignored.
+
+AxAuctions rejects only sales of dragon eggs and bundles containing eggs. Vanilla
+container protections still block moving the egg itself into storage. Other plugins
+that move items directly need their own egg blacklist; existing auction listings are
+not removed automatically. See [auction protection](AUCTION-PROTECTION.md).
+
+Use **`/dr effects`** while carrying the tracked egg to open the player effect shop.
+Choose Speed, Resistance, Haste, Night Vision, Fire Resistance or Jump Boost, then
+confirm the displayed price. The default is **5,000 server coins per permanent unlock**.
+Unlocks stay with the buyer across deaths, transfers and restarts. Switching unlocked
+effects is free; one choice works at a time, only while you carry the egg. Use
+**`/dr effects off`** to turn it off without losing purchases.
+
+### How do I get level II?
+
+An admin opens **`/dr gui` → Egg Effect Shop** and left-clicks the experience bottle
+under the effect to raise its level from I to II. This changes that effect for all
+players who have unlocked it. **Players do not buy or earn a separate level II upgrade.**
+Speed, Resistance, Haste and Jump Boost support II; Night Vision and Fire Resistance
+stay at I. Admins can also toggle effects and adjust their prices in this menu.
+
+Effect levels are separate from **hold-reward tiers**. With the default 60-minute
+interval, the first reward is paid after one hour of active carrying and the second
+after another hour. AFK time does not count; eligible kill bonuses can accelerate
+progress. Losing ownership resets the ladder by default. Use `/dr rewards` to read
+the configured rewards, and `rewards.interval-minutes` to change the interval.
+
+Paid unlocks require **Vault and an economy provider**; a zero-cost unlock is free.
+Remove the old **DragonEggEffects** jar and restart when switching to this system.
+DragonReign pauses its shop while that plugin is enabled to prevent stacked free buffs.
+See [effect setup and payment recovery](EGG-EFFECTS.md) for full instructions.
 
 ## Commands
 
 | Command | Description |
 |---|---|
+| `/dr effects` *(alias `effect`)* | Open the effect shop while carrying the tracked egg. |
+| `/dr effects off` | Turn off your egg effect; keep your unlocks. |
 | `/dragonreign gui` | Open the live config GUI (admin). |
 | `/dragonreign log` *(alias `history`)* | Open the paginated history GUI (admin). |
 | `/dragonreign inbox` | Open the staff inbox GUI (admin). |
@@ -130,10 +171,11 @@ its permission does **nothing**: no error, no reply.
 
 | Permission | Default | Grants |
 |---|---|---|
-| `dragonreign.bypass` | op | Ignores **all** protections. |
+| `dragonreign.bypass` | op | Bypasses vanilla container/drop protections, not AxAuctions egg sales or effect costs. |
 | `dragonreign.giveegg` | everyone | `/giveegg`. |
 | `dragonreign.command.info` | everyone | `/dr info` (the public readout). |
 | `dragonreign.command.rewards` | everyone | `/dr rewards` (the Dragon Egg Rewards book). |
+| `dragonreign.command.effects` | everyone | Buy/select egg effects and turn them off. |
 | `dragonreign.command.gui` | op | Open the config GUI. |
 | `dragonreign.command.history` | op | Open the history GUI (`/dr log`). |
 | `dragonreign.command.inbox` | op | Open the staff inbox GUI. |
@@ -365,7 +407,8 @@ substituted at send time.
 clobbers it: `data.yml` (egg owner/location + history + the current reward tier),
 `players.yml` (scrambled login-IP codes + last-login per player), `inbox.yml` (the alert
 queue), and `victors.yml` (lifetime hold-time, Dragonlord status, and per-player cosmetic
-toggles). All are written atomically (temp file then swap).
+toggles). `effect-unlocks.yml` stores permanent effect unlocks, selections and pending
+payment records. Back it up with the other plugin data. All are written atomically (temp file then swap).
 
 ### Optional plugin integrations
 
@@ -442,8 +485,9 @@ There's no saved countdown state to corrupt.
 
 ## Install
 
-1. Drop `DragonReign-1.3.5.jar` into your server's `plugins/` folder.
-2. Start (or `/reload`) the server. `config.yml` is generated on first run (including a
+1. Stop the server, back up its plugin data, and replace the old DragonReign jar with
+   `DragonReign-1.6.1.jar`. Keep only one DragonReign jar. Remove DragonEggEffects if installed.
+2. Start the server. Do not use Bukkit `/reload` for a jar update. `config.yml` is generated on first run (including a
    fresh random `ip-hash-salt`); `data.yml`, `players.yml`, and `inbox.yml` are created
    and maintained automatically.
 3. Adjust rules live with `/dragonreign gui`, or edit `config.yml` and run

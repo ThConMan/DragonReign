@@ -34,6 +34,15 @@ public final class DragonReignCommand implements TabExecutor {
         }
 
         switch (args[0].toLowerCase()) {
+            case "effects", "effect" -> {
+                if (!sender.hasPermission(Perms.EFFECTS)) return true;
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(Msg.prefixed(config.getPrefix(), "<red>Players only.</red>"));
+                } else if (args.length > 1 && args[1].equalsIgnoreCase("off")) {
+                    if (plugin.eggEffects().choose(player, null))
+                        plugin.eggEffects().message(player, "<green>Egg effect turned off. Your unlocks are saved.</green>");
+                } else plugin.effectsGui().open(player);
+            }
             case "gui" -> {
                 if (!sender.hasPermission(Perms.GUI)) {
                     return true; // silent — no reply for the unauthorized
@@ -417,6 +426,7 @@ public final class DragonReignCommand implements TabExecutor {
                 subs.add("audit");
             }
             if (sender.hasPermission(Perms.GUIDE)) subs.add("guide");
+            if (sender.hasPermission(Perms.EFFECTS)) subs.add("effects");
             if (sender.hasPermission(Perms.REWARDS)) subs.add("rewards");
             if (sender.hasPermission(Perms.GUI)) subs.add("gui");
             if (sender.hasPermission(Perms.HISTORY)) {
@@ -446,6 +456,8 @@ public final class DragonReignCommand implements TabExecutor {
             }
             return out;
         }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("effects") || args[0].equalsIgnoreCase("effect"))
+                && sender.hasPermission(Perms.EFFECTS) && "off".startsWith(args[1].toLowerCase())) return List.of("off");
         // `/dr respawn <force>`
         if (args.length == 2 && args[0].equalsIgnoreCase("respawn") && sender.hasPermission(Perms.RESPAWN)) {
             if ("force".startsWith(args[1].toLowerCase())) {

@@ -112,7 +112,7 @@ public final class Egg {
                 return true;
             }
         }
-        if (isDragonEgg(player.getItemOnCursor())) {
+        if (isDragonEgg(player.getItemOnCursor()) || bundleContainsDragonEgg(player.getItemOnCursor())) {
             return true;
         }
         // The 2x2 crafting grid is part of the player's own screen (type CRAFTING), not a
@@ -120,7 +120,7 @@ public final class Egg {
         InventoryView view = player.getOpenInventory();
         if (view.getType() == InventoryType.CRAFTING || view.getType() == InventoryType.CREATIVE) {
             for (ItemStack stack : view.getTopInventory().getContents()) {
-                if (isDragonEgg(stack)) {
+                if (isDragonEgg(stack) || bundleContainsDragonEgg(stack)) {
                     return true;
                 }
             }

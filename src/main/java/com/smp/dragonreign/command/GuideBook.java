@@ -45,6 +45,11 @@ final class GuideBook {
             + "<black>Keep the egg for a <dark_purple>full week</dark_purple> — real days, not playtime — and you become a <bold><dark_purple>Dragonlord</dark_purple></bold> for good.\n\n"
             + "<dark_red>Lose it once and the week starts over.</dark_red> You earn a glowing <dark_purple>aura</dark_purple> and a title beside your name.</black>",
 
+        "<bold><dark_purple>Egg Effects</dark_purple></bold>\n\n"
+            + "<black>Use <dark_purple>/dr effects</dark_purple> while carrying the egg to buy an effect unlock.\n\n"
+            + "Pay once. Choose one at a time. Your unlocks stay yours, but the effect stops when you stop carrying the egg.\n\n"
+            + "Use <dark_purple>/dr effects off</dark_purple> to turn it off.</black>",
+
         "<bold><dark_purple>Your Commands</dark_purple></bold>\n\n"
             + "<dark_purple>/giveegg <name></dark_purple> <black>- hand it over</black>\n"
             + "<dark_purple>/dr info</dark_purple> <black>- who holds it</black>\n"

@@ -16,6 +16,11 @@
 # The egg may only sit in a player's inventory or be placed as a block.
 no-containers: true        # default: true
 
+# Carrying the egg does not restrict commands, opening menus, or trading other items.
+# AxAuctions' pre-sale hook rejects only eggs and bundles containing eggs.
+# Old external-storage.blocked-commands settings are ignored as of 1.6.1.
+# Other storage plugins should blacklist DRAGON_EGG at their own item-transfer boundary.
+
 # Cancel dropping the dragon egg (Q / drop key, AND drops from inside an open menu).
 no-drop: true              # default: true
 
@@ -24,6 +29,24 @@ enderchest-sweep:
   interval-minutes: 5      # default: 5. safety-net scan of online players' ender chests
 
 # ── Egg compass ────────────────────────────────────────────────────────────
+
+# Player effect shop: /dr effects. Each purchase unlocks one effect permanently
+# for that player. Switching is free; only one is active while carrying the
+# tracked egg. Losing/placing/transferring the egg removes the buff, not the unlock.
+# Prices are Vault money; 0 is free. No economy provider means paid sales stop.
+# Manage all values in /dr gui > Egg Effect Shop, or edit and /dr reload.
+# Remove the old DragonEggEffects plugin and restart before enabling this shop.
+# Levels are 1-based and capped at 2 (or 1 for effects without useful higher levels).
+egg-effects:
+  enabled: true
+  effects:
+    speed: {enabled: true, cost: 5000, level: 1}
+    resistance: {enabled: true, cost: 5000, level: 1}
+    haste: {enabled: true, cost: 5000, level: 1}
+    night_vision: {enabled: true, cost: 5000, level: 1}
+    fire_resistance: {enabled: true, cost: 5000, level: 1}
+    jump_boost: {enabled: true, cost: 5000, level: 1}
+
 # Players standing near the placed egg see an action-bar arrow pointing toward it,
 # so a hidden egg can always be tracked down. Far edge of the range shows only a
 # faint "something's near"; closer shows a direction; right on top shows "right here".
