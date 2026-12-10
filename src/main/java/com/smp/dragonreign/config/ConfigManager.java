@@ -62,6 +62,30 @@ public final class ConfigManager {
 
     // ── Protection toggles ──────────────────────────────────────────────────
 
+    public boolean isEggEffectsEnabled() { return cfg().getBoolean("egg-effects.enabled", true); }
+    public void setEggEffectsEnabled(boolean value) { cfg().set("egg-effects.enabled", value); save(); }
+    private String effectPath(com.smp.dragonreign.effects.EggEffect effect) { return "egg-effects.effects." + effect.key(); }
+    public boolean isEggEffectEnabled(com.smp.dragonreign.effects.EggEffect effect) {
+        return cfg().getBoolean(effectPath(effect) + ".enabled", true);
+    }
+    public void setEggEffectEnabled(com.smp.dragonreign.effects.EggEffect effect, boolean value) {
+        cfg().set(effectPath(effect) + ".enabled", value); save();
+    }
+    public double getEggEffectCost(com.smp.dragonreign.effects.EggEffect effect) {
+        double cost = cfg().getDouble(effectPath(effect) + ".cost", 5000);
+        return Double.isFinite(cost) && cost >= 0 && cost <= 1_000_000_000 ? cost : 5000;
+    }
+    public void setEggEffectCost(com.smp.dragonreign.effects.EggEffect effect, double value) {
+        if (!Double.isFinite(value)) return;
+        cfg().set(effectPath(effect) + ".cost", Math.max(0, Math.min(1_000_000_000, value))); save();
+    }
+    public int getEggEffectLevel(com.smp.dragonreign.effects.EggEffect effect) {
+        return Math.max(1, Math.min(effect.maxLevel, cfg().getInt(effectPath(effect) + ".level", 1)));
+    }
+    public void setEggEffectLevel(com.smp.dragonreign.effects.EggEffect effect, int value) {
+        cfg().set(effectPath(effect) + ".level", Math.max(1, Math.min(effect.maxLevel, value))); save();
+    }
+
     public boolean isNoContainers() {
         return cfg().getBoolean("no-containers", true);
     }
@@ -554,6 +578,16 @@ public final class ConfigManager {
         return Math.max(1, cfg().getInt("victor.threshold-hours", 168));
     }
 
+    /** Who gets Dragonlord: whoever holds the egg (default), its keeper, or a permanent earn. */
+    public com.smp.dragonreign.victor.VictorMode getVictorMode() {
+        return com.smp.dragonreign.victor.VictorMode.parse(cfg().getString("victor.mode", "holding"));
+    }
+
+    public void setVictorMode(com.smp.dragonreign.victor.VictorMode mode) {
+        cfg().set("victor.mode", mode.name().toLowerCase(java.util.Locale.ROOT));
+        save();
+    }
+
     public String getVictorTitle() {
         return cfg().getString("victor.title", "&6Dragonlord");
     }
@@ -708,6 +742,11 @@ public final class ConfigManager {
 
     public boolean isVictorLuckPermsMeta() {
         return cfg().getBoolean("victor.luckperms-meta", false);
+    }
+
+    public String getVictorHolderMessage() {
+        return cfg().getString("messages.victor-holder",
+                "<gold>You hold the Dragon Egg, so you are the Dragonlord. The title stays with the egg.</gold>");
     }
 
     public String getVictorEarnedMessage() {

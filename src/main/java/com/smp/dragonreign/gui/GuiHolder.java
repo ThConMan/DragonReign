@@ -9,11 +9,15 @@ import org.bukkit.inventory.InventoryHolder;
  */
 public final class GuiHolder implements InventoryHolder {
 
-    public enum Type { CONFIG, HISTORY, INBOX, COSMETICS }
+    public enum Type { CONFIG, HISTORY, INBOX, COSMETICS, EFFECTS, EFFECT_CONFIRM, EFFECT_ADMIN }
 
     private final Type type;
     private final int page;
     private Inventory inventory;
+    public com.smp.dragonreign.effects.EggEffect effect;
+    public double quote;
+    public int level;
+    public long expiresAt;
 
     public GuiHolder(Type type, int page) {
         this.type = type;

@@ -5,7 +5,7 @@ an SMP. There is one conceptual egg, and DragonReign makes sure it can't be hidd
 duped, hoarded, or lost to an inactive player — while keeping a full record of
 everything that happens to it.
 
-Built for **Paper / Minecraft 26.1.2** (API level 1.21), Java 21+ bytecode.
+Built for **Paper / Minecraft 26.2** (API level 26.2), Java 25+ bytecode.
 
 ---
 
@@ -69,14 +69,14 @@ conceptual single egg and is saved in `data.yml`.
     the egg is actually **on** the keeper — in their inventory, offhand, or hand — and they're
     really playing. Placing the egg down pauses the reward clock: a trophy sitting safe in a
     vault shouldn't pay, carrying the weight and the risk should. (Standing near your placed
-    egg keeps the egg fresh — it just doesn't pay. The Dragonlord week runs on ownership and
+    egg keeps the egg fresh — it just doesn't pay. The earned-mode Dragonlord week runs on ownership and
     is unaffected either way.) Players can read a configurable **Dragon Egg Rewards** book with `/dr rewards` to
     see exactly what holding the egg pays out.
 12. **Staleness respawn** *(default on)* — if the egg sits untouched for `staleness-days`
     (default 10) it respawns even while the owner is online, so the egg can't be parked
     forever. Holding it idle does not count as touching it.
 13. **Away check** *(default on)* — reward time and staleness freshness only build up while
-    the owner is really playing (the Dragonlord week is wall-clock and ignores this). The owner counts as away if CMI or EssentialsX (when installed)
+    the owner is really playing (the earned-mode Dragonlord week is wall-clock and ignores this). The owner counts as away if CMI or EssentialsX (when installed)
     says so, **or** if the built-in check sees no real travel for `idle-seconds` — and that
     built-in check always runs, so a stationary auto-clicker is caught even when another
     plugin reports them active. Small repeated motion (an AFK pool, a tiny loop) doesn't count.
@@ -86,25 +86,74 @@ conceptual single egg and is saved in `data.yml`.
     falling egg block ever slips into the void, it is rebuilt on the End fountain and staff
     get an alert. And if some unknown path ever deletes the egg outright, a watchdog notices
     the keeper's egg is gone within seconds, hands it back, and tells staff.
-15. **Dragonlord cosmetics** *(default on)* — keep the egg for `threshold-hours` of **real
-    elapsed time** (default 168 = 7 days) without ever losing it and the player permanently
-    becomes a **Dragonlord**. The clock starts when you take the egg and restarts at zero
-    whenever it changes hands or resets, so the title marks a week of *defending* it, not a
-    week of playtime — grinding hours can't buy it, and logging off can't dodge it, because
-    staleness still reclaims a parked egg. Being crowned unlocks two cosmetics: a
-    sparkle aura and a chat/tab/nameplate title. The title is published through PlaceholderAPI
+15. **Dragonlord cosmetics** *(default on)* — the Dragonlord gets two cosmetics: a sparkle
+    aura and a chat/tab/nameplate title. `victor.mode` decides who that is:
+    - `holding` *(default)* — only the player carrying the egg right now. Place it, lose it,
+      die or log off and the title is gone until they have it on them again; whoever takes it
+      next is crowned. Nobody else ever has it.
+    - `keeper` — the egg's owner while online, carried or placed (for trophy-room servers).
+    - `earned` — keep the egg for `threshold-hours` of **real elapsed time** (default 168 =
+      7 days) without ever losing it and the player is a Dragonlord for good. The clock
+      restarts at zero whenever the egg changes hands or resets, and staleness still
+      reclaims a parked egg, so logging off can't dodge it.
+
+    In `holding` and `keeper`, `/dr victor grant` is refused (use `/giveegg`), `/dr victor
+    revoke` strips the title until the egg changes hands, and the `dragonreign.victor`
+    permission is ignored. Earned titles stay in `victors.yml`, so switching back to
+    `earned` restores them. The title is published through PlaceholderAPI
     (`%dragonreign_title%`), so any plugin that reads PlaceholderAPI (TAB, CMI,
     CustomNameplates, chat-format plugins) can show it. Players toggle their own cosmetics;
     admins grant or revoke Dragonlord status.
 
-Players with `dragonreign.bypass` ignore all protections.
+Players with `dragonreign.bypass` bypass the vanilla container/drop protections.
+AxAuctions still rejects egg sales; effect purchases still require payment and carrying the tracked egg.
 
 ---
+
+## Egg effects and normal gameplay (1.6.1)
+
+**Carrying the egg does not block commands, menus, or trading other items.** Keep it
+in your inventory while playing; there is no need to place it to use the auction house,
+a shop or a vault menu. Normal AFK and reward conditions still apply. The obsolete
+`external-storage.blocked-commands` setting is ignored.
+
+AxAuctions rejects only sales of dragon eggs and bundles containing eggs. Vanilla
+container protections still block moving the egg itself into storage. Other plugins
+that move items directly need their own egg blacklist; existing auction listings are
+not removed automatically. See [auction protection](AUCTION-PROTECTION.md).
+
+Use **`/dr effects`** while carrying the tracked egg to open the player effect shop.
+Choose Speed, Resistance, Haste, Night Vision, Fire Resistance or Jump Boost, then
+confirm the displayed price. The default is **5,000 server coins per permanent unlock**.
+Unlocks stay with the buyer across deaths, transfers and restarts. Switching unlocked
+effects is free; one choice works at a time, only while you carry the egg. Use
+**`/dr effects off`** to turn it off without losing purchases.
+
+### How do I get level II?
+
+An admin opens **`/dr gui` → Egg Effect Shop** and left-clicks the experience bottle
+under the effect to raise its level from I to II. This changes that effect for all
+players who have unlocked it. **Players do not buy or earn a separate level II upgrade.**
+Speed, Resistance, Haste and Jump Boost support II; Night Vision and Fire Resistance
+stay at I. Admins can also toggle effects and adjust their prices in this menu.
+
+Effect levels are separate from **hold-reward tiers**. With the default 60-minute
+interval, the first reward is paid after one hour of active carrying and the second
+after another hour. AFK time does not count; eligible kill bonuses can accelerate
+progress. Losing ownership resets the ladder by default. Use `/dr rewards` to read
+the configured rewards, and `rewards.interval-minutes` to change the interval.
+
+Paid unlocks require **Vault and an economy provider**; a zero-cost unlock is free.
+Remove the old **DragonEggEffects** jar and restart when switching to this system.
+DragonReign pauses its shop while that plugin is enabled to prevent stacked free buffs.
+See [effect setup and payment recovery](EGG-EFFECTS.md) for full instructions.
 
 ## Commands
 
 | Command | Description |
 |---|---|
+| `/dr effects` *(alias `effect`)* | Open the effect shop while carrying the tracked egg. |
+| `/dr effects off` | Turn off your egg effect; keep your unlocks. |
 | `/dragonreign gui` | Open the live config GUI (admin). |
 | `/dragonreign log` *(alias `history`)* | Open the paginated history GUI (admin). |
 | `/dragonreign inbox` | Open the staff inbox GUI (admin). |
@@ -130,10 +179,11 @@ its permission does **nothing**: no error, no reply.
 
 | Permission | Default | Grants |
 |---|---|---|
-| `dragonreign.bypass` | op | Ignores **all** protections. |
+| `dragonreign.bypass` | op | Bypasses vanilla container/drop protections, not AxAuctions egg sales or effect costs. |
 | `dragonreign.giveegg` | everyone | `/giveegg`. |
 | `dragonreign.command.info` | everyone | `/dr info` (the public readout). |
 | `dragonreign.command.rewards` | everyone | `/dr rewards` (the Dragon Egg Rewards book). |
+| `dragonreign.command.effects` | everyone | Buy/select egg effects and turn them off. |
 | `dragonreign.command.gui` | op | Open the config GUI. |
 | `dragonreign.command.history` | op | Open the history GUI (`/dr log`). |
 | `dragonreign.command.inbox` | op | Open the staff inbox GUI. |
@@ -143,7 +193,7 @@ its permission does **nothing**: no error, no reply.
 | `dragonreign.gui.teleport` | op | Use the teleport-to-egg button in the config GUI. |
 | `dragonreign.command.victor` | op | Grant/revoke Dragonlord status (`/dr victor`). |
 | `dragonreign.command.cosmetics` | everyone | Player cosmetic toggles (`/dr cosmetics`, `particle`, `title`). |
-| `dragonreign.victor` | false | Marks a player as a Dragonlord. Granted automatically once the tenure threshold is served; admins can also grant it directly. |
+| `dragonreign.victor` | false | `earned` mode only: marks a player as a Dragonlord. Granted automatically once the tenure threshold is served; admins can also grant it directly. Ignored in `holding`/`keeper`. |
 | `dragonreign.admin` | op | Parent node — grants every `command.*` and `gui.*` node above. |
 
 Every capability is its own node, so you can hand a helper exactly one (e.g. only
@@ -226,7 +276,8 @@ void-safety:
   check-ticks: 20
 
 victor:
-  threshold-hours: 168       # real hours of unbroken holding to become a Dragonlord
+  mode: holding              # holding | keeper | earned
+  threshold-hours: 168       # earned mode: real hours of unbroken holding to become a Dragonlord
   title: "&6Dragonlord"
   title-enabled: true
   particle-enabled: true
@@ -317,7 +368,7 @@ substituted at send time.
 | `rewards.enabled` | `true` | Reward the owner for active holding time. |
 | `rewards.interval-minutes` | `60` | Active holding time needed for each reward. |
 | `rewards.reset-on-loss` | `true` | Losing the egg resets the owner back to the first reward tier. |
-| `rewards.carried-only` | `true` | Rewards only build while the egg is in the keeper's inventory; a placed egg pauses the reward clock. Set `false` to also pay near-the-placed-egg time (the old behaviour). The Dragonlord week is unaffected either way. |
+| `rewards.carried-only` | `true` | Rewards only build while the egg is in the keeper's inventory; a placed egg pauses the reward clock. Set `false` to also pay near-the-placed-egg time (the old behaviour). The earned-mode Dragonlord week is unaffected either way. |
 | `rewards.tiers` | *(see above)* | The reward ladder; each entry is a list of console commands run with `%player%` / `%tier%` substituted. Because they're plain console commands you can pay out money (e.g. `cmi money give %player% 25000` via CMI/Vault), items, XP, effects, or hand out vouchers from other plugins (e.g. a TempFly flight voucher via `tempfly give %player% 5m`). |
 | `rewards.book.enabled` | `true` | Enable the `/dr rewards` written book. |
 | `rewards.book.title` | `Dragon Egg Rewards` | Book title (MiniMessage). |
@@ -328,7 +379,8 @@ substituted at send time.
 | `void-safety.enabled` | `true` | Rescue the egg to the End if it falls into the void. |
 | `void-safety.fireproof` | `true` | The egg can't be destroyed: a loose egg is immune to fire, lava, cactus and explosions (and floats out of liquids), and explosions can't break the placed egg block. |
 | `void-safety.check-ticks` | `4` | How often the loose egg's height/buoyancy is checked. |
-| `victor.threshold-hours` | `168` | Real elapsed hours of unbroken holding to become a Dragonlord. Losing the egg restarts the clock. |
+| `victor.mode` | `holding` | Who is Dragonlord: `holding` (only whoever is carrying the egg), `keeper` (the owner, carried or placed), or `earned` (permanent after `threshold-hours`). Also switchable from `/dr gui`. |
+| `victor.threshold-hours` | `168` | `earned` mode only: real elapsed hours of unbroken holding to become a Dragonlord. Losing the egg restarts the clock. |
 | `victor.title` | `&6Dragonlord` | The Dragonlord title (legacy `&` colour codes). |
 | `victor.title-enabled` | `true` | Master switch for the title. |
 | `victor.particle-enabled` | `true` | Master switch for the aura. |
@@ -365,7 +417,8 @@ substituted at send time.
 clobbers it: `data.yml` (egg owner/location + history + the current reward tier),
 `players.yml` (scrambled login-IP codes + last-login per player), `inbox.yml` (the alert
 queue), and `victors.yml` (lifetime hold-time, Dragonlord status, and per-player cosmetic
-toggles). All are written atomically (temp file then swap).
+toggles). `effect-unlocks.yml` stores permanent effect unlocks, selections and pending
+payment records. Back it up with the other plugin data. All are written atomically (temp file then swap).
 
 ### Optional plugin integrations
 
@@ -442,8 +495,12 @@ There's no saved countdown state to corrupt.
 
 ## Install
 
-1. Drop `DragonReign-1.3.5.jar` into your server's `plugins/` folder.
-2. Start (or `/reload`) the server. `config.yml` is generated on first run (including a
+1. Stop the server, back up its plugin data, and replace the old DragonReign jar with
+   `DragonReign-1.6.2.jar`. Keep only one DragonReign jar. Remove DragonEggEffects if installed.
+   Upgrading from an older version: Dragonlord now goes to whoever carries the egg
+   (`victor.mode: holding`). Existing configs get that too, since the setting has no line
+   in them yet. Add `mode: earned` under `victor:` to keep the old permanent title.
+2. Start the server. Do not use Bukkit `/reload` for a jar update. `config.yml` is generated on first run (including a
    fresh random `ip-hash-salt`); `data.yml`, `players.yml`, and `inbox.yml` are created
    and maintained automatically.
 3. Adjust rules live with `/dragonreign gui`, or edit `config.yml` and run
@@ -453,9 +510,9 @@ There's no saved countdown state to corrupt.
 
 ## Building from source
 
-You need JDK 21+ and a Paper (or Spigot) server jar for 1.21+ to compile against.
+You need JDK 25+ and a Paper (or Spigot) server jar for 26.2+ to compile against.
 
-1. Drop a server jar into `libs/` named `paper-server-26.1.2.jar` (or edit the path
+1. Drop a server jar into `libs/` named `paper-server-26.2.jar` (or edit the path
    at the top of `build.sh` to match yours). It isn't bundled — Mojang/Paper
    licensing, and it's too big for the repo.
 2. Run:

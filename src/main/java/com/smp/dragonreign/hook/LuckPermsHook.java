@@ -17,13 +17,19 @@ import java.util.UUID;
  * <p>Everything is guarded: if LuckPerms isn't installed, or the toggle is off, or any
  * call fails, the hook quietly does nothing. It is off by default so it can't overwrite
  * an existing prefix setup unless the server opts in.
+ *
+ * <p>Every LuckPerms type lives in {@link Api}, which the JVM only loads once LuckPerms is
+ * known to be enabled. Keeping them out of this class matters: the bytecode verifier
+ * resolves the types it sees in a class's method bodies when that class loads, so a
+ * single {@code Node} here made the whole plugin fail to enable on servers without
+ * LuckPerms.
  */
 public final class LuckPermsHook {
 
     private static final String META_KEY = "dragonreign-title";
 
     private final DragonReign plugin;
-    private LuckPerms api;
+    private Api api;
     private boolean tried;
 
     public LuckPermsHook(DragonReign plugin) {
@@ -40,7 +46,7 @@ public final class LuckPermsHook {
         if (api == null && !tried) {
             tried = true;
             try {
-                api = LuckPermsProvider.get();
+                api = new Api();
             } catch (Throwable t) {
                 api = null;
             }
@@ -54,12 +60,7 @@ public final class LuckPermsHook {
             return;
         }
         try {
-            api.getUserManager().modifyUser(uuid, user -> {
-                user.data().clear(node -> node instanceof MetaNode
-                        && META_KEY.equals(((MetaNode) node).getMetaKey()));
-                Node node = MetaNode.builder(META_KEY, value).build();
-                user.data().add(node);
-            });
+            api.set(uuid, value);
         } catch (Throwable t) {
             // A version mismatch or storage hiccup must never break the cosmetic.
         }
@@ -71,11 +72,29 @@ public final class LuckPermsHook {
             return;
         }
         try {
-            api.getUserManager().modifyUser(uuid, user ->
-                    user.data().clear(node -> node instanceof MetaNode
-                            && META_KEY.equals(((MetaNode) node).getMetaKey())));
+            api.clear(uuid);
         } catch (Throwable t) {
             // ignore — soft hook
+        }
+    }
+
+    /** The only code that touches LuckPerms classes. Loaded lazily; see the class note. */
+    private static final class Api {
+        private final LuckPerms lp = LuckPermsProvider.get();
+
+        void set(UUID uuid, String value) {
+            lp.getUserManager().modifyUser(uuid, user -> {
+                user.data().clear(node -> node instanceof MetaNode
+                        && META_KEY.equals(((MetaNode) node).getMetaKey()));
+                Node node = MetaNode.builder(META_KEY, value).build();
+                user.data().add(node);
+            });
+        }
+
+        void clear(UUID uuid) {
+            lp.getUserManager().modifyUser(uuid, user ->
+                    user.data().clear(node -> node instanceof MetaNode
+                            && META_KEY.equals(((MetaNode) node).getMetaKey())));
         }
     }
 }

@@ -89,6 +89,13 @@ public final class DragonReign extends JavaPlugin {
     private BukkitTask particleTask;
     private BukkitTask holdTimeTask;
     private BukkitTask voidTask;
+    private BukkitTask eggEffectTask;
+    private BukkitTask liveLordTask;
+    private com.smp.dragonreign.effects.EggEffectService eggEffects;
+    private com.smp.dragonreign.gui.EffectsGui effectsGui;
+
+    public com.smp.dragonreign.effects.EggEffectService eggEffects() { return eggEffects; }
+    public com.smp.dragonreign.gui.EffectsGui effectsGui() { return effectsGui; }
 
     // Single-thread writer: snapshots are taken on the main thread in call order, and
     // this executor drains them in that same submission order so a slow earlier write
@@ -171,6 +178,13 @@ public final class DragonReign extends JavaPlugin {
             getCommand("giveegg").setTabCompleter(give);
         }
 
+        this.eggEffects = new com.smp.dragonreign.effects.EggEffectService(this);
+        this.effectsGui = new com.smp.dragonreign.gui.EffectsGui(this);
+        getServer().getPluginManager().registerEvents(eggEffects, this);
+        if (getServer().getPluginManager().isPluginEnabled("DragonEggEffects")) {
+            getLogger().warning("Egg effect shop paused: remove DragonEggEffects and restart to use DragonReign effects.");
+        }
+        com.smp.dragonreign.hook.AxAuctionsHook.register(this);
         startTasks();
         // Self-heal: a crash between the data.yml flush and the world's own autosave can
         // leave data.yml saying "unowned egg at <loc>" with no egg block actually there
@@ -244,6 +258,7 @@ public final class DragonReign extends JavaPlugin {
     // ── Task lifecycle ────────────────────────────────────────────────────────
 
     private void startTasks() {
+        if (eggEffects != null) eggEffectTask = Scheduling.timer(this, eggEffects, 20L, 20L);
         long checkPeriod = Scheduling.minutesToTicks(config.getCheckIntervalMinutes());
         inactivityTask = new InactivityTask(this).runTaskTimer(this, checkPeriod, checkPeriod);
 
@@ -266,9 +281,17 @@ public final class DragonReign extends JavaPlugin {
 
         long voidPeriod = config.getVoidCheckTicks();
         voidTask = Scheduling.timer(this, voidGuardian::tick, voidPeriod, voidPeriod);
+
+        // Holder-mode Dragonlord follows the egg. Half a second keeps the title in step with
+        // a place or pickup without anyone noticing a lag; the check is one player's inventory.
+        victors.applyMode();
+        liveLordTask = Scheduling.timer(this, victors::refreshLiveLord, 10L, 10L);
     }
 
     private void stopTasks() {
+        if (eggEffectTask != null) { eggEffectTask.cancel(); eggEffectTask = null; }
+        if (liveLordTask != null) { liveLordTask.cancel(); liveLordTask = null; }
+        if (eggEffects != null) eggEffects.shutdown();
         if (inactivityTask != null) {
             inactivityTask.cancel();
             inactivityTask = null;

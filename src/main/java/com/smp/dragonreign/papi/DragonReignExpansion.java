@@ -48,7 +48,7 @@ public final class DragonReignExpansion extends PlaceholderExpansion {
 
     @Override
     public String getVersion() {
-        return plugin.getDescription().getVersion();
+        return plugin.getPluginMeta().getVersion();
     }
 
     @Override
@@ -132,10 +132,8 @@ public final class DragonReignExpansion extends PlaceholderExpansion {
     }
 
     private boolean isVictor(OfflinePlayer player) {
-        if (plugin.victors().isVictor(player.getUniqueId())) {
-            return true;
-        }
         Player online = player.getPlayer();
-        return online != null && online.hasPermission(com.smp.dragonreign.Perms.VICTOR);
+        return online != null ? plugin.victors().isVictor(online)
+                : plugin.victors().isVictor(player.getUniqueId());
     }
 }

@@ -4,6 +4,7 @@ import com.smp.dragonreign.DragonReign;
 import com.smp.dragonreign.Perms;
 import com.smp.dragonreign.inbox.Severity;
 import com.smp.dragonreign.model.EventType;
+import com.smp.dragonreign.util.Egg;
 import com.smp.dragonreign.util.Msg;
 import com.smp.dragonreign.util.Players;
 import com.smp.dragonreign.util.Yaml;
@@ -15,6 +16,7 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,6 +36,12 @@ import java.util.logging.Logger;
  *
  * <p>The victor set only ever grows: once crowned, a player stays a Dragonlord even
  * after the egg moves on.
+ *
+ * <p>All of the above is {@link VictorMode#EARNED}. The default is
+ * {@link VictorMode#HOLDING}: the title belongs to whoever has the egg on them right now
+ * and nobody else. In the holder modes the earned set is left alone (it still loads and
+ * saves, so switching back to EARNED loses nothing) but it no longer decides anything;
+ * {@link #refreshLiveLord} works the title out from the egg every half second instead.
  */
 public final class VictorManager {
 
@@ -56,6 +64,17 @@ public final class VictorManager {
     // (%dragonreign_title%, requested for every player on a ~1s refresh loop) doesn't
     // re-read config + reallocate a String on every request. Invalidated on /dr reload.
     private volatile String cachedTitle;
+
+    // Holder modes only. Recomputed on the main thread by refreshLiveLord(); volatile because
+    // PlaceholderAPI and the async chat renderer read it from other threads.
+    private volatile UUID liveLord;
+    // The last player the holder-mode ceremony played for. Picking the egg back up after
+    // setting it down, or respawning with it, must not re-crown the same keeper; only a new
+    // owner gets the message. Seeded with the owner at startup so a restart doesn't replay it.
+    private UUID lastCrowned;
+    // Owner seen on the previous refresh, so a holder-mode revoke can be lifted the moment
+    // the egg leaves that player instead of waiting for HoldTimeTask's slower sample.
+    private UUID lastOwnerSeen;
 
     public VictorManager(DragonReign plugin, File file, Logger logger) {
         this.plugin = plugin;
@@ -90,6 +109,9 @@ public final class VictorManager {
      * login: elapsed time keeps running either way, it is only the ceremony that waits.
      */
     public void checkTenure(UUID uuid, long ownedSince) {
+        if (mode().followsEgg()) {
+            return; // the title follows the egg; nobody earns a permanent one in this mode
+        }
         if (uuid == null || ownedSince <= 0 || victors.contains(uuid) || revoked.contains(uuid)) {
             // A manual revoke suppresses re-promotion until ownership changes — otherwise an
             // already-earned keeper is re-added (and re-announced) on the very next tick.
@@ -132,11 +154,121 @@ public final class VictorManager {
         }
     }
 
+    // ── Holder modes ─────────────────────────────────────────────────────────────
+
+    public VictorMode mode() {
+        return plugin.config().getVictorMode();
+    }
+
+    /** The player who holds the title right now in a holder mode, or null. */
+    public UUID liveLord() {
+        return liveLord;
+    }
+
+    /**
+     * Work out who should hold the title from where the egg is. Runs every 10 ticks on the
+     * main thread; the cost is one owner lookup plus, in HOLDING mode, one inventory scan of
+     * that single player, so it stays flat no matter how many people are online.
+     *
+     * <p>Dead counts as not holding: the egg sits in the pending ledger until respawn, and
+     * the title comes back with it without a second ceremony.
+     */
+    public void refreshLiveLord() {
+        VictorMode mode = mode();
+        UUID next = null;
+        if (mode.followsEgg()) {
+            UUID owner = plugin.store().getOwner();
+            if (!Objects.equals(owner, lastOwnerSeen)) {
+                // The egg moved: a revoke only lasts while the revoked player keeps it.
+                if (lastOwnerSeen != null) {
+                    revoked.remove(lastOwnerSeen);
+                }
+                lastOwnerSeen = owner;
+            }
+            if (owner != null && !revoked.contains(owner)) {
+                Player player = org.bukkit.Bukkit.getPlayer(owner);
+                if (player != null && !player.isDead()
+                        && (mode == VictorMode.KEEPER || Egg.isCarrying(player))) {
+                    next = owner;
+                }
+            }
+        }
+        UUID prev = liveLord;
+        if (Objects.equals(prev, next)) {
+            return;
+        }
+        liveLord = next;
+        // In a holder mode the old holder loses the meta even if they earned it once, since
+        // earned titles don't show in these modes. Leaving a holder mode, keep it for victors.
+        if (prev != null && (mode.followsEgg() || !victors.contains(prev))) {
+            plugin.luckPerms().clearTitle(prev);
+        }
+        if (next == null) {
+            return;
+        }
+        if (titleEnabled(next)) {
+            plugin.luckPerms().setTitle(next, plainTitle());
+        }
+        if (!next.equals(lastCrowned)) {
+            lastCrowned = next;
+            Player online = org.bukkit.Bukkit.getPlayer(next);
+            if (online != null) {
+                online.sendMessage(Msg.prefixed(plugin.config().getPrefix(),
+                        plugin.config().getVictorHolderMessage()));
+                plugin.playCoronation(online);
+            }
+            plugin.history().appendSystem(EventType.VICTOR_EARNED, null,
+                    Players.name(next) + " took the Dragonlord title with the egg");
+        }
+    }
+
+    /**
+     * Bring LuckPerms meta in line with the current mode. Called once after load and on
+     * every reload or GUI mode change, because switching modes changes who should carry
+     * the title meta even though nobody's egg moved.
+     */
+    public void applyMode() {
+        if (lastCrowned == null) {
+            lastCrowned = plugin.store().getOwner();
+        }
+        if (lastOwnerSeen == null) {
+            lastOwnerSeen = plugin.store().getOwner();
+        }
+        if (mode().followsEgg()) {
+            for (UUID uuid : victors) {
+                if (!uuid.equals(liveLord)) {
+                    plugin.luckPerms().clearTitle(uuid);
+                }
+            }
+        } else {
+            UUID prev = liveLord;
+            liveLord = null;
+            if (prev != null && !victors.contains(prev)) {
+                plugin.luckPerms().clearTitle(prev);
+            }
+            for (UUID uuid : victors) {
+                if (titleEnabled(uuid)) {
+                    plugin.luckPerms().setTitle(uuid, plainTitle());
+                }
+            }
+        }
+        refreshLiveLord();
+    }
+
     // ── Victor status ────────────────────────────────────────────────────────────
 
-    /** Set-membership only (use for offline lookups / persistence-backed checks). */
+    /**
+     * In a holder mode: is this the player with the egg right now. In EARNED mode:
+     * set membership only (use for offline lookups / persistence-backed checks).
+     */
     public boolean isVictor(UUID uuid) {
-        return uuid != null && victors.contains(uuid);
+        if (uuid == null) {
+            return false;
+        }
+        if (mode().followsEgg()) {
+            return uuid.equals(liveLord);
+        }
+        return victors.contains(uuid);
     }
 
     /**
@@ -146,8 +278,15 @@ public final class VictorManager {
      * the earned hold-time threshold, or {@code /dr victor grant} makes someone a Dragonlord.
      */
     public boolean isVictor(Player player) {
-        return player != null && (victors.contains(player.getUniqueId())
-                || player.hasPermission(Perms.VICTOR));
+        if (player == null) {
+            return false;
+        }
+        if (mode().followsEgg()) {
+            // The permission is ignored here on purpose: "only the holder" has to mean only
+            // the holder, and a leftover grant from an old script or rank would break that.
+            return player.getUniqueId().equals(liveLord);
+        }
+        return victors.contains(player.getUniqueId()) || player.hasPermission(Perms.VICTOR);
     }
 
     public long getActiveHoldMillis(UUID uuid) {
@@ -208,6 +347,16 @@ public final class VictorManager {
 
     public void adminRevoke(CommandSender by, UUID uuid) {
         if (uuid == null) {
+            return;
+        }
+        if (mode().followsEgg()) {
+            // Strip the title from the current keeper until the egg changes hands (HoldTimeTask
+            // clears the suppression then). Their earned record, if any, is left alone.
+            revoked.add(uuid);
+            refreshLiveLord();
+            plugin.luckPerms().clearTitle(uuid);
+            plugin.history().append(EventType.ADMIN, by.getName(), uuid, null,
+                    "revoked Dragonlord from " + Players.name(uuid) + " until the egg changes hands");
             return;
         }
         victors.remove(uuid);

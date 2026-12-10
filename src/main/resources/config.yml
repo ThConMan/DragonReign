@@ -16,6 +16,11 @@
 # The egg may only sit in a player's inventory or be placed as a block.
 no-containers: true        # default: true
 
+# Carrying the egg does not restrict commands, opening menus, or trading other items.
+# AxAuctions' pre-sale hook rejects only eggs and bundles containing eggs.
+# Old external-storage.blocked-commands settings are ignored as of 1.6.1.
+# Other storage plugins should blacklist DRAGON_EGG at their own item-transfer boundary.
+
 # Cancel dropping the dragon egg (Q / drop key, AND drops from inside an open menu).
 no-drop: true              # default: true
 
@@ -24,6 +29,24 @@ enderchest-sweep:
   interval-minutes: 5      # default: 5. safety-net scan of online players' ender chests
 
 # ── Egg compass ────────────────────────────────────────────────────────────
+
+# Player effect shop: /dr effects. Each purchase unlocks one effect permanently
+# for that player. Switching is free; only one is active while carrying the
+# tracked egg. Losing/placing/transferring the egg removes the buff, not the unlock.
+# Prices are Vault money; 0 is free. No economy provider means paid sales stop.
+# Manage all values in /dr gui > Egg Effect Shop, or edit and /dr reload.
+# Remove the old DragonEggEffects plugin and restart before enabling this shop.
+# Levels are 1-based and capped at 2 (or 1 for effects without useful higher levels).
+egg-effects:
+  enabled: true
+  effects:
+    speed: {enabled: true, cost: 5000, level: 1}
+    resistance: {enabled: true, cost: 5000, level: 1}
+    haste: {enabled: true, cost: 5000, level: 1}
+    night_vision: {enabled: true, cost: 5000, level: 1}
+    fire_resistance: {enabled: true, cost: 5000, level: 1}
+    jump_boost: {enabled: true, cost: 5000, level: 1}
+
 # Players standing near the placed egg see an action-bar arrow pointing toward it,
 # so a hidden egg can always be tracked down. Far edge of the range shows only a
 # faint "something's near"; closer shows a direction; right on top shows "right here".
@@ -124,7 +147,7 @@ rewards:
   # Rewards only build while the egg is ON the keeper — in their inventory, offhand, or
   # hand. Placing it down PAUSES the reward clock (a trophy sitting safe in a vault
   # shouldn't pay; carrying the weight and the risk should). Placed time still counts
-  # toward the Dragonlord week — that clock runs on ownership, not on carrying.
+  # toward the Dragonlord week in earned mode — that clock runs on ownership, not on carrying.
   carried-only: true       # default: true. false = placed-and-nearby time pays too (old behaviour)
   tiers:                   # each line is one reward = a list of console commands
     - ["give %player% diamond 4"]
@@ -151,7 +174,7 @@ rewards:
 # Besides holding the egg over time, the keeper can push their reward bar forward by
 # KILLING other players. Each qualifying kill banks 'minutes' of hold-time onto the bar,
 # so a kill can complete an interval and pay out a tier just like held time does. This
-# feeds ONLY the hold-reward ladder -- never the Dragonlord tenure clock.
+# feeds ONLY the hold-reward ladder -- never the Dragonlord tenure clock (earned mode).
 #
 # Kills are gated hard so you can't farm the bar with your own alts: the victim must be a
 # real, independent, established account.
@@ -167,7 +190,7 @@ kill-bonus:
 
 # ── Away (AFK) check ───────────────────────────────────────────────────────
 # Reward time and staleness freshness only build up while the owner is really playing.
-# (The Dragonlord week is wall-clock and ignores this — see the victor section.)
+# (The earned-mode Dragonlord week is wall-clock and ignores this — see the victor section.)
 # The owner counts as away if CMI or EssentialsX (when installed) says so, OR if they
 # haven't actually travelled for idle-seconds. The built-in travel check always runs too,
 # so a stationary auto-clicker is still caught even when another plugin reports "active".
@@ -190,16 +213,24 @@ void-safety:
                            # capped at 20: a wider gap could let a falling egg cross into the void unseen
 
 # ── Dragonlord (victor) cosmetics ──────────────────────────────────────────
-# Keep the egg for threshold-hours of REAL time -- not played time -- and you permanently
-# become a "Dragonlord" and unlock cosmetics: a sparkle aura and a chat/tab title. The
-# clock starts the moment you take the egg and restarts at zero if you ever lose it, to a
-# rival or to a reset, so the title says you HELD it, not that you once touched it. Grinding
-# playtime can't buy it, and logging off can't dodge it -- staleness-days above still
-# reclaims a parked egg, so the keeper has to stay engaged the whole week. Being crowned is
-# permanent: the egg moving on later doesn't take it back. Players can turn their own
-# cosmetics on or off; admins can grant or revoke Dragonlord status.
+# The Dragonlord gets a sparkle aura and a chat/tab title. 'mode' picks who that is:
+#
+#   holding  Only the player carrying the egg right now. Put it down, lose it, or log off
+#            and the title is gone; whoever picks it up next gets it. Nobody else ever
+#            has it.
+#   keeper   The egg's owner while they're online, carried or placed. Good for servers
+#            where people show the egg off in a trophy room.
+#   earned   The old way. Keep the egg for threshold-hours of REAL time -- not played
+#            time -- and you are a Dragonlord for good, even after the egg moves on.
+#            Losing the egg restarts the clock at zero, and staleness-days above stops a
+#            keeper from just logging off for the week.
+#
+# In holding and keeper, '/dr victor grant' does nothing (use /giveegg) and the
+# dragonreign.victor permission is ignored. Earned titles are kept on file either way, so
+# switching back to earned brings them back. Players can turn their own cosmetics on or off.
 victor:
-  threshold-hours: 168     # default: 168 (7 real days of unbroken holding) to become a Dragonlord
+  mode: holding            # default: holding. holding | keeper | earned
+  threshold-hours: 168     # default: 168 (7 real days of unbroken holding). only used in earned mode
   title: "&x&9&D&4&E&D&D&lD&x&A&7&6&0&D&E&lr&x&B&1&7&3&E&0&la&x&B&B&8&5&E&1&lg&x&C&5&9&7&E&2&lo&x&C&F&A&A&E&4&ln&x&D&9&B&C&E&5&ll&x&E&3&C&E&E&6&lo&x&E&D&E&1&E&8&lr&x&F&7&F&3&E&9&ld"    # ender-purple -> off-white bold gradient (pre-rendered hex so TAB/CMI/chat all display it)
   title-enabled: true      # default: true. master switch for the title
   particle-enabled: true   # default: true. master switch for the aura
@@ -276,7 +307,9 @@ messages:
   reward-earned: "<gradient:#FFD700:#FFF8E1><bold>✦ Hold Reward</bold></gradient> <gray>— you held the Dragon Egg long enough. <white>Reward <tier></white> <gray>granted.</gray>"
   # Sent to the keeper when a qualifying PvP kill adds to their reward bar (see kill-bonus).
   kill-bonus: "<gradient:#FFD700:#FFF8E1><bold>✦ Kill Bonus</bold></gradient> <gray>— your kill fed the Dragon Egg's power.</gray>"
-  # Sent only to the player when they become a Dragonlord.
+  # Sent only to the player when they take the egg and become the Dragonlord (holding/keeper).
+  victor-holder: "<bold><gradient:#9D4EDD:#F7F3E9>✦ You hold the egg. You are the DRAGONLORD ✦</gradient></bold> <gray>The title goes wherever the egg goes.</gray>"
+  # Sent only to the player when they earn Dragonlord for good (earned mode).
   victor-earned: "<bold><gradient:#9D4EDD:#F7F3E9>✦ You are now a DRAGONLORD ✦</gradient></bold> <gray>Your prestige cosmetics are unlocked.</gray>"
 
 # If false, BLOCKED_* events are not written to the history log (players are still

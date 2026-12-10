@@ -34,6 +34,7 @@ public final class Perms {
     public static final String CMD_VICTOR = "dragonreign.command.victor";
     /** Player-facing cosmetic toggles (/dr particle, /dr title, /dr cosmetics). Default true. */
     public static final String COSMETICS = "dragonreign.command.cosmetics";
+    public static final String EFFECTS = "dragonreign.command.effects";
     /** Get the in-game guide book (/dr guide). Default true. */
     public static final String GUIDE = "dragonreign.command.guide";
     /** Get the in-game hold-rewards book (/dr rewards). Default true. */

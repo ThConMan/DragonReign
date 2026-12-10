@@ -1,5 +1,6 @@
 # Build output
 build/
+work/
 
 # Local compile classpath — supply your own Paper/Spigot server jar here to build.
 # Not redistributed (Mojang/Paper licensing) and too large for git.

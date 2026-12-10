@@ -40,6 +40,16 @@ public final class GuiListener implements Listener {
             case HISTORY -> plugin.historyGui().handleClick(player, holder.page(), event.getSlot());
             case INBOX -> plugin.inboxGui().handleClick(player, holder.page(), event.getSlot(), event.getClick());
             case COSMETICS -> plugin.cosmeticsGui().handleClick(player, top, event.getSlot());
+            case EFFECTS, EFFECT_CONFIRM, EFFECT_ADMIN -> {
+                int slot = event.getSlot();
+                var click = event.getClick();
+                // Bukkit requires opening/closing menus outside the inventory transaction.
+                // Exact view identity also makes queued double-click confirmations single-use.
+                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline() && player.getOpenInventory().getTopInventory() == top)
+                        plugin.effectsGui().handle(player, top, holder, slot, click);
+                });
+            }
         }
     }
 

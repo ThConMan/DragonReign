@@ -1,7 +1,7 @@
 # DragonReign — Implementation Design
 
-Paper 26.1.2 (MC 26.1.2) plugin that enforces a single special Dragon Egg's rules on an SMP.
-Compiled `--release 21`, runs on Java 25. Package root: `com.smp.dragonreign`.
+Paper 26.2 (MC 26.2) plugin that enforces a single special Dragon Egg's rules on an SMP.
+Compiled `--release 25`, runs on Java 25. Package root: `com.smp.dragonreign`.
 
 This document is the source of truth for the class breakdown, the data-store and config
 schemas, and the handful of correctness traps that actually matter. Implementers should
@@ -413,9 +413,9 @@ config can disable history entries for blocks entirely while keeping the nudges.
 ---
 
 ## 7. Build / packaging
-- `build.sh` (provided) compiles `--release 21` against the staged Paper jar and produces
-  `build/DragonReign-1.0.0.jar`. Green == prints `BUILD OK`.
-- Resources: `plugin.yml` (name/version/main/api-version 1.21, command + permission decls),
+- `build.sh` (provided) compiles `--release 25` against the staged Paper jar and produces
+  `build/DragonReign-<version>.jar`. Green == prints `BUILD OK`.
+- Resources: `plugin.yml` (name/version/main/api-version 26.2, command + permission decls),
   `config.yml` (the commented default in §4). `data.yml` is created at runtime.
 - Deliverables also include `README.md` (rules, config reference, commands, permissions,
   install).
@@ -888,3 +888,28 @@ toggles). Mirror all three in `Perms.java`. Updated command usage string.
 - Persistence stays on the existing writer. `victors.yml` joins `data.yml` / `players.yml` /
   `inbox.yml` on the single-thread, order-preserving async writer; nothing new touches disk on the
   main thread.
+
+
+## Current implementation: 1.6.1 effect shop and auction boundary
+
+Earlier sections describe the original design. The following describes the current code:
+
+- `effects.EggEffect` defines six curated effects with safe maximum levels.
+- `effects.EffectPurchases` atomically saves permanent per-player unlocks and selections
+  in `effect-unlocks.yml`. Payment intent is saved before calling the economy. Uncertain
+  outcomes stay pending for review; they are never automatically retried.
+- `hook.EffectEconomyHook` uses Vault's registered provider and checks transaction success.
+- `effects.EggEffectService` checks permission, tracked owner and matching egg identity.
+  One effect is refreshed per carrier; its own effect is removed on loss/logout/disable.
+  External potion changes relinquish ownership so unrelated effects are not removed.
+- `gui.EffectsGui` provides browsing, expiring price confirmation and admin controls.
+  Prices and levels are rechecked before purchase. View identity gates delayed callbacks.
+- `/dr effects [off]` is player-facing; `dragonreign.command.effects` defaults to true.
+  Admin settings require `dragonreign.command.gui`. Levels are global per effect, not
+  per-player upgrades or reward tiers. Raising I to II costs owners no additional purchase.
+- `hook.AxAuctionsHook` cancels only eggs and egg-containing bundles at pre-sale time.
+  Blanket external-storage command/open/click restrictions were removed in 1.6.1.
+  Carrying the egg imposes no general command or menu restriction. Vanilla egg-transfer
+  guards remain; third-party storage integrations must enforce their own item boundary.
+
+See EGG-EFFECTS.md and AUCTION-PROTECTION.md for current setup and limitations.

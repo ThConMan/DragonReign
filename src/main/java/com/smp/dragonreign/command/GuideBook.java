@@ -1,6 +1,7 @@
 package com.smp.dragonreign.command;
 
 import com.smp.dragonreign.util.Msg;
+import com.smp.dragonreign.victor.VictorMode;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -19,6 +20,8 @@ final class GuideBook {
     // MiniMessage pages. Book pages are cream parchment, so everything here uses DARK,
     // high-contrast colours (black body, dark-purple accents, dark-red warnings, dark-green
     // positives) — light colours like white/gray/yellow are unreadable on a book.
+    private static final String DRAGONLORD_PAGE = "{dragonlord}";
+
     private static final List<String> PAGES = List.of(
         "<bold><gradient:#3D1466:#7B2FB5>The Dragon Egg</gradient></bold>\n\n"
             + "<black>One egg. The whole server wants it.\n\n"
@@ -41,9 +44,12 @@ final class GuideBook {
             + "<black>Hold the egg and earn <dark_green>rewards</dark_green> over time — they grow the longer you keep it.\n\n"
             + "<dark_red>You must be actually playing</dark_red> — no AFK farming. Lose the egg, lose the streak.</black>",
 
-        "<bold><gradient:#3D1466:#7B2FB5>Dragonlord</gradient></bold>\n\n"
-            + "<black>Keep the egg for a <dark_purple>full week</dark_purple> — real days, not playtime — and you become a <bold><dark_purple>Dragonlord</dark_purple></bold> for good.\n\n"
-            + "<dark_red>Lose it once and the week starts over.</dark_red> You earn a glowing <dark_purple>aura</dark_purple> and a title beside your name.</black>",
+        DRAGONLORD_PAGE,
+
+        "<bold><dark_purple>Egg Effects</dark_purple></bold>\n\n"
+            + "<black>Use <dark_purple>/dr effects</dark_purple> while carrying the egg to buy an effect unlock.\n\n"
+            + "Pay once. Choose one at a time. Your unlocks stay yours, but the effect stops when you stop carrying the egg.\n\n"
+            + "Use <dark_purple>/dr effects off</dark_purple> to turn it off.</black>",
 
         "<bold><dark_purple>Your Commands</dark_purple></bold>\n\n"
             + "<dark_purple>/giveegg <name></dark_purple> <black>- hand it over</black>\n"
@@ -56,13 +62,31 @@ final class GuideBook {
             + "<dark_gray>The egg is under watch.</dark_gray>"
     );
 
-    static void give(Player player) {
+    // The Dragonlord page depends on victor.mode, so it is filled in when the book is made.
+    private static String dragonlordPage(VictorMode mode) {
+        String head = "<bold><gradient:#3D1466:#7B2FB5>Dragonlord</gradient></bold>\n\n";
+        return switch (mode) {
+            case HOLDING -> head
+                    + "<black>Whoever is <dark_purple>carrying the egg</dark_purple> is the <bold><dark_purple>Dragonlord</dark_purple></bold>. Nobody else.\n\n"
+                    + "<dark_red>Put it down or lose it and the title goes too.</dark_red> The Dragonlord gets a glowing <dark_purple>aura</dark_purple> and a title beside their name.</black>";
+            case KEEPER -> head
+                    + "<black>Whoever <dark_purple>owns the egg</dark_purple> is the <bold><dark_purple>Dragonlord</dark_purple></bold>, even while it sits on display.\n\n"
+                    + "<dark_red>Lose it and the title goes with it.</dark_red> The Dragonlord gets a glowing <dark_purple>aura</dark_purple> and a title beside their name.</black>";
+            case EARNED -> head
+                    + "<black>Keep the egg for a <dark_purple>full week</dark_purple> — real days, not playtime — and you become a <bold><dark_purple>Dragonlord</dark_purple></bold> for good.\n\n"
+                    + "<dark_red>Lose it once and the week starts over.</dark_red> You earn a glowing <dark_purple>aura</dark_purple> and a title beside your name.</black>";
+        };
+    }
+
+    static void give(Player player, VictorMode mode) {
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         BookMeta meta = (BookMeta) book.getItemMeta();
         if (meta != null) {
             meta.author(Msg.mm("<dark_purple>DragonReign</dark_purple>"));
             meta.title(Msg.mm("<gold>The Dragon Egg</gold>"));
-            meta.pages(PAGES.stream().map(Msg::mm).collect(Collectors.toList()));
+            meta.pages(PAGES.stream()
+                    .map(page -> page.equals(DRAGONLORD_PAGE) ? dragonlordPage(mode) : page)
+                    .map(Msg::mm).collect(Collectors.toList()));
             book.setItemMeta(meta);
         }
         player.getInventory().addItem(book);
